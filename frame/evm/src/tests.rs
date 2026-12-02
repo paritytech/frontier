@@ -26,6 +26,75 @@ use frame_support::{
 use sp_runtime::BuildStorage;
 use std::{collections::BTreeMap, str::FromStr};
 
+struct TestOrigin<AccountId>(RawOrigin<AccountId>);
+
+impl<AccountId> From<RawOrigin<AccountId>> for TestOrigin<AccountId> {
+	fn from(origin: RawOrigin<AccountId>) -> Self {
+		Self(origin)
+	}
+}
+
+impl<AccountId> From<TestOrigin<AccountId>>
+	for Result<RawOrigin<AccountId>, TestOrigin<AccountId>>
+{
+	fn from(origin: TestOrigin<AccountId>) -> Self {
+		Ok(origin.0)
+	}
+}
+
+#[test]
+fn address_origin_checks_reject_zero_address() {
+	let address = H160::zero();
+	let mut account_id = [0u8; 32];
+	account_id[20..].fill(0x11);
+
+	assert!(EnsureAddressSame::ensure_address_origin(
+		&address,
+		TestOrigin(RawOrigin::Signed(address)),
+	)
+	.is_err());
+	assert!(EnsureAddressTruncated::ensure_address_origin(
+		&address,
+		TestOrigin(RawOrigin::Signed(AccountId32::new(account_id))),
+	)
+	.is_err());
+	assert!(EnsureAccountId20::ensure_address_origin(
+		&address,
+		TestOrigin(RawOrigin::Signed(AccountId20::from(address))),
+	)
+	.is_err());
+}
+
+#[test]
+fn address_origin_checks_accept_matching_non_zero_address() {
+	let address = H160::repeat_byte(0x11);
+	let mut account_id = [0x22u8; 32];
+	account_id[..20].copy_from_slice(address.as_bytes());
+	let account_id = AccountId32::new(account_id);
+
+	assert_eq!(
+		EnsureAddressSame::ensure_address_origin(&address, TestOrigin(RawOrigin::Signed(address)),)
+			.unwrap(),
+		address,
+	);
+	assert_eq!(
+		EnsureAddressTruncated::ensure_address_origin(
+			&address,
+			TestOrigin(RawOrigin::Signed(account_id.clone())),
+		)
+		.unwrap(),
+		account_id,
+	);
+	assert_eq!(
+		EnsureAccountId20::ensure_address_origin(
+			&address,
+			TestOrigin(RawOrigin::Signed(AccountId20::from(address))),
+		)
+		.unwrap(),
+		AccountId20::from(address),
+	);
+}
+
 mod proof_size_test {
 	use super::*;
 	use fp_evm::{
