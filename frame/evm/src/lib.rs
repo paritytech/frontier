@@ -770,7 +770,7 @@ where
 
 	fn try_address_origin(address: &H160, origin: OuterOrigin) -> Result<H160, OuterOrigin> {
 		origin.into().and_then(|o| match o {
-			RawOrigin::Signed(who) if &who == address => Ok(who),
+			RawOrigin::Signed(who) if !address.is_zero() && &who == address => Ok(who),
 			r => Err(OuterOrigin::from(r)),
 		})
 	}
@@ -816,7 +816,10 @@ where
 
 	fn try_address_origin(address: &H160, origin: OuterOrigin) -> Result<AccountId32, OuterOrigin> {
 		origin.into().and_then(|o| match o {
-			RawOrigin::Signed(who) if AsRef::<[u8; 32]>::as_ref(&who)[0..20] == address[0..20] => {
+			RawOrigin::Signed(who)
+				if !address.is_zero()
+					&& AsRef::<[u8; 32]>::as_ref(&who)[0..20] == address[0..20] =>
+			{
 				Ok(who)
 			}
 			r => Err(OuterOrigin::from(r)),
@@ -836,7 +839,7 @@ where
 	fn try_address_origin(address: &H160, origin: OuterOrigin) -> Result<AccountId20, OuterOrigin> {
 		let acc: AccountId20 = AccountId20::from(*address);
 		origin.into().and_then(|o| match o {
-			RawOrigin::Signed(who) if who == acc => Ok(who),
+			RawOrigin::Signed(who) if !address.is_zero() && who == acc => Ok(who),
 			r => Err(OuterOrigin::from(r)),
 		})
 	}
